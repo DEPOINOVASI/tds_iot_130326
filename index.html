@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Greenhouse Dashboard MQTT</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 30vh;
+    text-align: center;
+    padding-top: 82px;
+}
+
+.wrapper {
+    width: 100%;
+    max-width: 1100px;
+    padding: 20px;
+}
+
+.container {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.card {
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 12px;
+    width: 200px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+}
+
+.value {
+    font-size: 36px;
+    font-weight: bold;
+}
+
+.unit {
+    font-size: 14px;
+    font-weight: normal;
+    opacity: 0.8;
+}
+
+.status {
+    margin-top: 20px;
+    font-size: 18px;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="wrapper">
+
+<h1>🌱 Greenhouse IoT Dashboard MQTT</h1>
+
+<div class="container">
+
+    <div class="card">
+        <h3>⚡ Conductivity Water</h3>		
+		<div class="value">
+			<span id="conductivity">--</span>
+			<span class="unit">µS/cm</span>
+			</div>
+		</div>
+
+    <div class="card">
+        <h3>>🧪 TDS Water</h3>
+        <div class="value">
+			<span id="tds">--</span>
+			<span class="unit">ppm</span>
+		</div>
+    </div>
+
+    <div class="card">
+        <h3>🌊 Salinity Water</h3>
+        <div class="value">
+			<span id="salinity">--</span>
+			<span class="unit">ppt</span>
+		</div>
+    </div>
+
+</div>
+
+<div class="status">
+    Status: <span id="status">Disconnected</span>
+</div>
+
+</div>
+
+<script>
+
+const broker = "wss://b2e4d30cd9c545a9bcf7c718e0604a19.s1.eu.hivemq.cloud:8884/mqtt";
+
+const options = {
+    username: "esp32rumahkaca",
+    password: "12345678aB",
+    clientId: "web_" + Math.random().toString(16).substr(2, 8),
+    clean: true,
+    connectTimeout: 4000,
+};
+
+const client = mqtt.connect(broker, options);
+
+// ===== TIMEOUT DATA =====
+let lastDataTime = 0;
+const DATA_TIMEOUT = 10000;
+
+function setStatus(text, color){
+    document.getElementById("status").innerHTML = text;
+    document.getElementById("status").style.color = color;
+}
+
+// cek tiap 2 detik
+setInterval(() => {
+    if (Date.now() - lastDataTime > DATA_TIMEOUT) {
+        setStatus("Disconnected", "red");
+    }
+}, 2000);
+
+
+// ===== CONNECT =====
+client.on("connect", function () {
+    setStatus("Connected", "#22c55e");
+    client.subscribe("greenhouse/konduktivitas");
+});
+
+
+// ===== RECEIVE DATA =====
+client.on("message", function (topic, message) {
+
+    try {
+        const data = JSON.parse(message.toString());
+
+        lastDataTime = Date.now();
+        setStatus("Connected", "#22c55e");
+
+        document.getElementById("conductivity").innerHTML =
+            data.conductivity.toFixed(1);
+
+        document.getElementById("tds").innerHTML =
+            data.tds.toFixed(1);
+
+        document.getElementById("salinity").innerHTML =
+            data.salinity.toFixed(1);
+
+    } catch (e) {
+        console.log("Invalid JSON:", message.toString());
+    }
+});
+
+
+// ===== ERROR =====
+client.on("error", function () {
+    setStatus("Disconnected", "red");
+});
+
+// ===== RECONNECT =====
+client.on("reconnect", function () {
+    setStatus("Reconnecting...", "orange");
+});
+
+</script>
+
+</body>
+</html>
